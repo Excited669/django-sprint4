@@ -16,16 +16,20 @@ User = get_user_model()
 POSTS_PER_PAGE = 10
 
 
+def add_comment_count(queryset):
+    """Add the number of comments to every post in a queryset."""
+    return queryset.annotate(comment_count=Count('comments'))
+
+
 def published_posts():
     """Return posts visible to all visitors, including comment counts."""
-    return (
+    return add_comment_count(
         Post.objects.select_related('author', 'category', 'location')
         .filter(
             is_published=True,
             pub_date__lte=timezone.now(),
             category__is_published=True,
         )
-        .annotate(comment_count=Count('comments'))
         .order_by('-pub_date')
     )
 
@@ -61,10 +65,9 @@ def category_posts(request, category_slug):
 def profile(request, username):
     """Show a user's public posts or all posts to their owner."""
     profile_user = get_object_or_404(User, username=username)
-    posts = (
+    posts = add_comment_count(
         Post.objects.filter(author=profile_user)
         .select_related('author', 'category', 'location')
-        .annotate(comment_count=Count('comments'))
         .order_by('-pub_date')
     )
     if request.user != profile_user:
